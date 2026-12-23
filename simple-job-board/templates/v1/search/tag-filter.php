@@ -16,7 +16,7 @@
 
 ob_start();
 
-$_selected_tags = (!empty($_GET['selected_tag'])) ? sanitize_text_field($_GET['selected_tag']) : '';
+$_selected_tags = (!empty($_GET['selected_tag']) && is_string($_GET['selected_tag'])) ? sanitize_text_field(wp_unslash($_GET['selected_tag'])) : '';
 $selected_tags  = explode(",", $_selected_tags);
 
 // Determine shortcode tags (if any)
@@ -51,7 +51,7 @@ if (!empty($terms)) {
     <div class="col-md-12 sjb-filter-tags form-group">
         <div class="sjb-selected-tags">
             <p><?php echo __('Search by tag:', 'simple-job-board'); ?></p>
-            <input type="hidden" name="selected_tag" id="selected_tag" value="<?php echo esc_attr($_selected_tags); ?>">
+            <input type="hidden" name="selected_tag" id="selected_tag" value="<?php echo str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_attr($_selected_tags) ); ?>">
         </div>
         <div class="sjb-tag-listing">
             <?php

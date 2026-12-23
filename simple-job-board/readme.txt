@@ -4,7 +4,7 @@ Donate link: https://www.presstigers.com
 Tags: careers, job-board, job listing, job manager, jobs, job portal
 Requires at least: 5.1
 Tested up to: 7.1.5
-Stable tag: 2.14.6
+Stable tag: 2.14.7
 License: GPLv3
 Requires PHP: 7.4
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -236,6 +236,12 @@ To remove formatting and flags from the phone number input, navigate to Settings
 21. **Modern Job details page** - Modified layout of Job board detail/single page. Icon based job features are placed on it.
 
 == Changelog ==
+
+= 2.14.7 =
+* Security - Strengthened validation and data handling for job application submissions and applicant details in the dashboard.
+* Security - Improved handling of search filter inputs across job listing pages and blocks.
+* Fix - Improved compatibility with the Divi theme so job details and application forms display properly across Divi layouts.
+* Fix - Improved compatibility with the WordPress block editor to prevent admin editor conflicts.
 
 = 2.14.6 =
 * Fix - Improved performance by optimizing rewrite rules handling.

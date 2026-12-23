@@ -124,43 +124,46 @@ class Simple_Job_Board_Applicants {
                                 $pp = strpos($key, '_pp');
                                 
                                 if (!empty($mail)) {
-                                    $applicant_email = strip_tags(get_post_meta($post->ID, $key, TRUE));
-                                    $applicant_email = '<a href="mailto:'. $applicant_email .'" target="_blank" rel="noopener noreferrer">'. $applicant_email . '</a>' ;
-                                    echo '<tr><td>' . esc_attr( $label ) . '</td><td>' . wp_kses_post( $applicant_email ) . '</td></tr>';
-                                    $usergravatar = 'http://www.gravatar.com/avatar/' . md5($applicant_email) . '?s=32';
+                                    $applicant_email_raw = wp_strip_all_tags( (string) get_post_meta($post->ID, $key, TRUE) );
+                                    $applicant_email_sanitized = sanitize_email( $applicant_email_raw );
+                                    $applicant_email_link = ! empty( $applicant_email_sanitized )
+                                        ? '<a href="' . esc_url( 'mailto:' . $applicant_email_sanitized ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $applicant_email_raw ) . '</a>'
+                                        : esc_html( $applicant_email_raw );
+                                    echo '<tr><td>' . esc_html( $label ) . '</td><td>' . $applicant_email_link . '</td></tr>';
+                                    $usergravatar = 'https://www.gravatar.com/avatar/' . md5( strtolower( trim( $applicant_email_raw ) ) ) . '?s=32';
                                     if($usergravatar){
-                                        echo '<tr><td>' . __('Applicant Picture', 'simple-job-board') . '</td><td>' . '<img src="' . $usergravatar . '" class="pt_gravatar"><br>' . ' <span class"notes">'.__('This image is sourced from Gravatar.', 'simple-job-board').'</span></td></tr>';
+                                        echo '<tr><td>' . esc_html__('Applicant Picture', 'simple-job-board') . '</td><td>' . '<img src="' . esc_url( $usergravatar ) . '" class="pt_gravatar"><br>' . ' <span class="notes">' . esc_html__('This image is sourced from Gravatar.', 'simple-job-board') . '</span></td></tr>';
                                     }
                                 }else if (!empty($phone)) {
-                                    $applicant_phone = strip_tags(get_post_meta($post->ID, $key, TRUE));
-                                    $phone_hyperlink = '<a href="tel:'. $applicant_phone .'" target="_blank" rel="noopener noreferrer">'. $applicant_phone . '</a>' ;
-                                    echo '<tr><td>' . esc_attr( $label ) . '</td><td>' . wp_kses_post( $phone_hyperlink ) . '</td></tr>';
+                                    $applicant_phone = wp_strip_all_tags( (string) get_post_meta($post->ID, $key, TRUE) );
+                                    $phone_hyperlink = '<a href="' . esc_url( 'tel:' . $applicant_phone ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $applicant_phone ) . '</a>';
+                                    echo '<tr><td>' . esc_html( $label ) . '</td><td>' . $phone_hyperlink . '</td></tr>';
                                 }else if (!empty($tc)) {
-                                    $tc_content = strip_tags(get_post_meta($post->ID, $key, TRUE));                                    
-                                    echo '<tr><td>' . __('Terms & Conditions', 'simple-job-board') . '</td><td>' . $tc_content . '</td></tr>';
+                                    $tc_content = wp_strip_all_tags( (string) get_post_meta($post->ID, $key, TRUE) );                                    
+                                    echo '<tr><td>' . esc_html__('Terms & Conditions', 'simple-job-board') . '</td><td>' . esc_html( $tc_content ) . '</td></tr>';
                                 }else if (!empty($pp)) {
-                                    $pp_content = strip_tags(get_post_meta($post->ID, $key, TRUE));                                    
-                                    echo '<tr><td>' . __('Privacy & Policy', 'simple-job-board') . '</td><td>' . $pp_content . '</td></tr>';
+                                    $pp_content = wp_strip_all_tags( (string) get_post_meta($post->ID, $key, TRUE) );                                    
+                                    echo '<tr><td>' . esc_html__('Privacy & Policy', 'simple-job-board') . '</td><td>' . esc_html( $pp_content ) . '</td></tr>';
                                 }else{
                                     
-                                    echo '<tr><td>' . esc_attr( $label ) . '</td><td>' . wp_kses_post( get_post_meta($post->ID, $key, TRUE) ) . '</td></tr>';
+                                    echo '<tr><td>' . esc_html( $label ) . '</td><td>' . nl2br( esc_html( (string) get_post_meta($post->ID, $key, TRUE) ) ) . '</td></tr>';
                                 }
                             } else {
                                 $values = get_post_meta($post->ID, $key, TRUE);
                                 
                                 if (is_array($values)) {
-                                    echo '<tr><td>' . esc_attr( $label ) . '</td><td>';
+                                    echo '<tr><td>' . esc_html( $label ) . '</td><td>';
                                     $count = sizeof($values);
                                     foreach ($values as $val):
-                                        echo wp_kses_post($val);
+                                        echo esc_html( is_scalar($val) ? (string) $val : '' );
                                         if ($count > 1) {
-                                            echo ',&nbsp';
+                                            echo ',&nbsp;';
                                         }
                                         $count--;
                                     endforeach;
                                     echo '</td></tr>';
                                 } else {
-                                    echo '<tr><td>' . esc_attr( $label ) . '</td><td>' . wp_kses_post( get_post_meta($post->ID, $key, TRUE) ) . '</td></tr>';
+                                    echo '<tr><td>' . esc_html( $label ) . '</td><td>' . nl2br( esc_html( (string) $values ) ) . '</td></tr>';
                                 }
                             }
                         }

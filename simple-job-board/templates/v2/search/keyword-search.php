@@ -22,7 +22,7 @@ if ( sjb_is_keyword_search() ) {
     <div class="sjb-search-keywords <?php echo esc_attr( $class ); ?>">
         <div class="form-group">
             <?php            
-            $search_keyword = ( !empty( $_GET['search_keywords'] ) ) ? sanitize_text_field($_GET['search_keywords']) : '';
+            $search_keyword = ( !empty( $_GET['search_keywords'] ) && is_string( $_GET['search_keywords'] ) ) ? sanitize_text_field( wp_unslash( $_GET['search_keywords'] ) ) : '';
 
             // Append Query string With Page ID When Permalinks are not Set
             if (!get_option('permalink_structure') && !is_home() && !is_front_page()) {
@@ -30,7 +30,7 @@ if ( sjb_is_keyword_search() ) {
                 <input type="hidden" value="<?php echo esc_attr( get_the_ID() ); ?>" name="page_id" >
             <?php } ?>
             <label class="sr-only" for="keywords"><?php esc_html_e('Keywords', 'simple-job-board'); ?></label>
-            <input type="text" class="form-control" value="<?php echo esc_attr( strip_tags( $search_keyword ) ); ?>" placeholder="<?php _e('Keywords', 'simple-job-board'); ?>" id="keywords" name="search_keywords">
+            <input type="text" class="form-control" value="<?php echo str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_attr( strip_tags( $search_keyword ) ) ); ?>" placeholder="<?php _e('Keywords', 'simple-job-board'); ?>" id="keywords" name="search_keywords">
         </div>
     </div>
     <?php

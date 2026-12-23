@@ -100,10 +100,10 @@ function sjb_joblisting_blocks_display($sjb_layout, $numberofposts, $order, $job
     $args['jobpost_job_type'] = is_array($selected_jobtype)  ? implode(',', $selected_jobtype)  : ($selected_jobtype ?: sanitize_text_field( $default_args['type'] ));
     $args['jobpost_location'] = is_array($selected_location) ? implode(',', $selected_location) : ($selected_location ?: sanitize_text_field( $default_args['location'] ));
 
-    $args['s'] = (null != filter_input(INPUT_GET, 'search_keywords')) ? sanitize_text_field($_GET['search_keywords']) : '';
+    $args['s'] = ( !empty($_GET['search_keywords']) && is_string($_GET['search_keywords']) ) ? sanitize_text_field(wp_unslash($_GET['search_keywords'])) : '';
     $display_job_tags = get_option('display_job_tags') ? get_option('display_job_tags'):"";
     if(!empty($display_job_tags) && $display_job_tags=='display_job_tags' ){
-        $args['jobpost_tag']=(!empty($_GET['selected_tag'])) ? sanitize_text_field($_GET['selected_tag']) :'';
+        $args['jobpost_tag']=(!empty($_GET['selected_tag']) && is_string($_GET['selected_tag'])) ? sanitize_text_field(wp_unslash($_GET['selected_tag'])) :'';
     }
 
     // Job Query
@@ -207,6 +207,24 @@ function sjb_joblisting_blocks_display($sjb_layout, $numberofposts, $order, $job
     get_simple_job_board_template('listing/listing-wrapper-end.php');
 
     $html = ob_get_clean();
+
+    // Neutralize shortcode brackets inside reflected search input values (including theme overrides)
+    // before do_shortcode() runs on block output at the_content priority 11.
+    if ( is_string( $html ) && '' !== $html ) {
+        $html = preg_replace_callback(
+            '/<input\b[^>]*\bname=(["\'])(?:search_keywords|selected_tag)\1[^>]*>/i',
+            function ( $matches ) {
+                return preg_replace_callback(
+                    '/\bvalue=(["\'])(.*?)\1/is',
+                    function ( $val_match ) {
+                        return 'value=' . $val_match[1] . str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $val_match[2] ) . $val_match[1];
+                    },
+                    $matches[0]
+                );
+            },
+            $html
+        );
+    }
 
     /**
      * Filter -> Modify the Job Listing Shortcode

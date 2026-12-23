@@ -148,8 +148,27 @@ class Simple_Job_Board_Ajax {
          */
         do_action( 'sjb_applicants_insert_post_before' );
         
-        $parent_id = sanitize_text_field( $_POST['job_id'] );
-        if(get_post_status($parent_id) == "publish" && ! post_password_required($parent_id)){
+        $parent_id = isset( $_POST['job_id'] ) ? absint( wp_unslash( $_POST['job_id'] ) ) : 0;
+        if($parent_id > 0 && get_post_status($parent_id) == "publish" && ! post_password_required($parent_id)){
+            if ( isset( $_POST['jobapp_email'] ) && is_string( $_POST['jobapp_email'] ) ) {
+                $raw_jobapp_email = trim( (string) wp_unslash( $_POST['jobapp_email'] ) );
+                if ( '' !== $raw_jobapp_email ) {
+                    $email_field_cfg  = get_post_meta( $parent_id, 'jobapp_email', true );
+                    if ( ! is_array( $email_field_cfg ) ) {
+                        $global_fields   = get_option( 'jobapp_settings_options' );
+                        $email_field_cfg = ( is_array( $global_fields ) && isset( $global_fields['jobapp_email'] ) && is_array( $global_fields['jobapp_email'] ) ) ? $global_fields['jobapp_email'] : array();
+                    }
+                    $email_field_type = isset( $email_field_cfg['type'] ) ? $email_field_cfg['type'] : 'email';
+                    if ( 'email' === $email_field_type && ! is_email( $raw_jobapp_email ) ) {
+                        $email_error_html = '<div class="clearfix"></div><div class="alert alert-danger" role="alert">' . esc_html__( 'Valid email is required.', 'simple-job-board' ) . '</div>';
+                        $response         = json_encode( apply_filters( 'sjb_job_submission_validation_error', array( 'success' => FALSE, 'error' => wp_kses( $email_error_html, $allowed_tags ) ), $email_error_html ) );
+                        header( "Content-Type: application/json" );
+                        echo apply_filters( 'sjb_job_submit_validation_errors', $response );
+                        die();
+                    }
+                }
+            }
+
             $args = apply_filters('sjb_applicant_insert_post_args', array(
                 'post_type'    => 'jobpost_applicants',
                 'post_content' => '',
@@ -164,6 +183,14 @@ class Simple_Job_Board_Ajax {
             header( "Content-Type: application/json" );
             echo apply_filters( 'sjb_job_submit_validation_errors', $response );
             die();
+        }
+
+        if ( empty( $pid ) || is_wp_error( $pid ) ) {
+            $fail_alert = '<div class="clearfix"></div><div class="alert alert-danger" role="alert">' . apply_filters( 'sjb_job_submission_fail_alert', esc_html__( 'Unable to save job application.', 'simple-job-board' ) ) . '</div>';
+            $response = json_encode( array( 'success' => FALSE, 'error' => wp_kses( $fail_alert, $allowed_tags ) ) );
+            header( "Content-Type: application/json" );
+            echo $response;
+            exit();
         }
         
         /**
@@ -242,14 +269,19 @@ class Simple_Job_Board_Ajax {
         update_post_meta( $pid, 'sjb_jobapp_status', apply_filters('sjb_jobapp_default_status', 'new' ));
         
         $POST_data = filter_input_array( INPUT_POST );
+        if ( ! is_array( $POST_data ) ) {
+            $POST_data = is_array( $_POST ) ? wp_unslash( $_POST ) : array();
+        }
         
         // Save Applicant Details
         foreach ( $POST_data as $key => $val ) :
             
-            if (substr($key, 0, 7) == 'jobapp_'):
+            if (is_string($key) && substr($key, 0, 7) == 'jobapp_'):
                 $allow_special_char = apply_filters("allow_special_char",false);
                 if (is_array($val)) {
-                    $string_val = implode(', ', $val);
+                    $flat_vals = array_filter( $val, 'is_scalar' );
+                    $string_val = implode(', ', array_map( 'strval', $flat_vals ));
+                    $string_val = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $string_val );
                     if($allow_special_char == true){
                         $sanitized_string_val = sanitize_text_field(preg_replace('/[^\p{L}a-zA-Z0-9_@. -]/u', '', $string_val));
                     }else{
@@ -260,13 +292,15 @@ class Simple_Job_Board_Ajax {
                     
                     update_post_meta( $pid, $key, $val );
                 }else{
+                    $scalar_val = is_scalar( $val ) ? (string) $val : '';
+                    $scalar_val = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $scalar_val );
                     if($allow_special_char == true){
-                        update_post_meta( $pid, $key, sanitize_text_field( preg_replace('/[^\p{L}a-zA-Z0-9_@. -]/u','', $val) ) );
+                        update_post_meta( $pid, $key, sanitize_text_field( preg_replace('/[^\p{L}a-zA-Z0-9_@. -]/u','', $scalar_val) ) );
                     }else{
                        
                  
                         // update_post_meta( $pid, $key, sanitize_text_field( preg_replace('/[^a-zA-Z0-9_@. -]/s','', $val) ) );
-                        update_post_meta($pid, $key, sanitize_textarea_field($val));
+                        update_post_meta($pid, $key, sanitize_textarea_field($scalar_val));
 
                     }
                   
@@ -295,17 +329,23 @@ class Simple_Job_Board_Ajax {
        
         echo $response; 
 
-        // Admin Notification 
-        if ( 'yes' === get_option( 'job_board_admin_notification' ) )
-            Simple_Job_Board_Notifications::admin_notification( $pid );
+        try {
+            // Admin Notification 
+            if ( 'yes' === get_option( 'job_board_admin_notification' ) )
+                Simple_Job_Board_Notifications::admin_notification( $pid );
 
-        //  HR Notification
-        if ( ('yes' === get_option( 'job_board_hr_notification' ) ) )
-            Simple_Job_Board_Notifications::hr_notification( $pid );
+            //  HR Notification
+            if ( ('yes' === get_option( 'job_board_hr_notification' ) ) )
+                Simple_Job_Board_Notifications::hr_notification( $pid );
 
-        // Applicant Notification
-        if ( 'yes' === get_option( 'job_board_applicant_notification' ) )
-            Simple_Job_Board_Notifications::applicant_notification( $pid );
+            // Applicant Notification
+            if ( 'yes' === get_option( 'job_board_applicant_notification' ) )
+                Simple_Job_Board_Notifications::applicant_notification( $pid );
+        } catch ( Throwable $e ) {
+            if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+                error_log( 'SJB Notification Error: ' . $e->getMessage() );
+            }
+        }
         
         /**
          * Fires after sending notifications on job submission page.
@@ -400,20 +440,22 @@ class Simple_Job_Board_Ajax {
 	 */
         do_action('sjb_uploaded_resume_validation_before');
         
-        if(isset($_FILES)) {
+        if(isset($_FILES) && is_array($_FILES)) {
             foreach ( $_FILES as $file ) {
-                
+                $uploadfiles = array();
+
                 // Check the File Existence
-                if (strlen($file['name']) > 3) {
+                if ( is_array( $file ) && isset( $file['name'] ) && is_string( $file['name'] ) && strlen( $file['name'] ) > 3 ) {
                     if (is_array( $file )) {
 
                         // WP Upload Directory 
                         $upload_dir = wp_upload_dir();
 
                         // Allowable File Size
-                        $assignment_upload_size = get_option('job_file_max_size') ? esc_html(get_option('job_file_max_size')) : 2;
+                        $raw_upload_size = get_option('job_file_max_size');
+                        $assignment_upload_size = is_numeric( $raw_upload_size ) ? (float) $raw_upload_size : 2.0;
 
-                        $time = (!empty($_SERVER['REQUEST_TIME'])) ? $_SERVER['REQUEST_TIME'] : (time() + (get_option('gmt_offset') * 3600)); // Fallback of now
+                        $time = (!empty($_SERVER['REQUEST_TIME'])) ? (int) $_SERVER['REQUEST_TIME'] : (time() + (int) ((float) get_option('gmt_offset', 0) * 3600)); // Fallback of now
 
                         $post_type = 'jobpost';
 
@@ -434,7 +476,7 @@ class Simple_Job_Board_Ajax {
                         if (!is_dir($upload_dir['path'])) {
                             if (wp_mkdir_p($upload_dir['path'])) {
                                 // Path to the index.php file
-                                $index_file = trailingslashit($upload_dir['path']) . '/index.php';
+                                $index_file = trailingslashit($upload_dir['path']) . 'index.php';
                         
                                 // Check if index.php already exists
                                 if (!file_exists($index_file)) {
@@ -456,7 +498,7 @@ class Simple_Job_Board_Ajax {
                         // Look only for uploded files
                         if ( 0 == $uploadfiles['error'] ) {
                             $filetmp = $uploadfiles['tmp_name'];
-                            $filesize = $uploadfiles['size'];
+                            $filesize = (int) $uploadfiles['size'];
                             $max_upload_size = $assignment_upload_size * 1048576; // Megabytes to Bytes conversion
 
                             // Check Uploaded File Size
@@ -469,7 +511,7 @@ class Simple_Job_Board_Ajax {
                              *  @fixme: wp checks the file extension
                              */
                             $filetype = wp_check_filetype(basename($uploadfiles['name']), NULL);
-                            $file_ext = strtolower($filetype['ext']);
+                            $file_ext = ! empty( $filetype['ext'] ) ? strtolower( (string) $filetype['ext'] ) : '';
                             $filetitle = preg_replace('/\.[^.]+$/', '', basename($uploadfiles['name']));
                             $uploadfiles['name'] = $filetitle . $timestamp . '.' . $file_ext;
 
@@ -493,12 +535,15 @@ class Simple_Job_Board_Ajax {
 
                             // Check valid file extensions
                             $allowed_file_exts = get_option('job_board_allowed_extensions');
+                            if ( ! is_array( $allowed_file_exts ) || empty( $allowed_file_exts ) ) {
+                                $allowed_file_exts = array('pdf', 'doc', 'docx', 'odt', 'rtf', 'txt');
+                            }
                             $settings_file_exts = get_option('job_board_upload_file_ext');
 
                             // Selection of Setting Extension 
-                            $file_extension = ( ( 'yes' === get_option('job_board_all_extensions_check') ) || ( NULL == $settings_file_exts ) ) ? $allowed_file_exts : $settings_file_exts;
+                            $file_extension = ( ( 'yes' === get_option('job_board_all_extensions_check') ) || empty( $settings_file_exts ) || ! is_array( $settings_file_exts ) ) ? $allowed_file_exts : $settings_file_exts;
 
-                            if (!in_array($file_ext, $file_extension)) {
+                            if ( empty( $file_ext ) || ! is_array( $file_extension ) || ! in_array( $file_ext, $file_extension, true ) ) {
                                 $this->upload_file_error[] = esc_html__( $uploadfiles['name'] . ' is not an allowed file type.', 'simple-job-board');
                                 $this->upload_file_error_indicator = 1;
                             }
@@ -514,11 +559,11 @@ class Simple_Job_Board_Ajax {
                                 $this->upload_baseurl = $upload_dir['url'];
                                 $this->upload_basedir = $upload_dir['path'];
                             }
+
+                            $this->upload_file_name[] = $uploadfiles['name'];
                         }
                     }
                 }
-                
-                $this->upload_file_name[] = $uploadfiles['name'];
             }
         }
         

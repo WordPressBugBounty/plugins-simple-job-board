@@ -235,9 +235,12 @@
               $(".sjb-loading").hide();
   
               /* Translation Ready String Through Script Localization */
+              var serverError =
+                responseObject && responseObject.responseJSON && responseObject.responseJSON["error"]
+                  ? responseObject.responseJSON["error"] + " "
+                  : '<div class="clearfix"></div><div class="alert alert-danger" role="alert">';
               jobpost_form_status.html(
-                responseObject.responseJSON["error"] +
-                  " " +
+                serverError +
                   application_form.jquery_alerts["application_not_submitted"] +
                   "</div>"
               );
@@ -247,9 +250,12 @@
               $(".sjb-loading").hide();
   
               /* Translation Ready String Through Script Localization */
+              var serviceError =
+                responseObject && responseObject.responseJSON && responseObject.responseJSON["error"]
+                  ? responseObject.responseJSON["error"] + " "
+                  : '<div class="clearfix"></div><div class="alert alert-danger" role="alert">';
               jobpost_form_status.html(
-                responseObject.responseJSON["error"] +
-                  " " +
+                serviceError +
                   application_form.jquery_alerts["application_not_submitted"] +
                   "</div>"
               );

@@ -123,7 +123,8 @@ class Simple_Job_Board_Notifications {
         $admin_email = ( FALSE !== get_option( 'settings_admin_email' ) ) ? get_option( 'settings_admin_email' ) : get_option( 'admin_email' );
         
         // Get the site domain and get rid of www.
-        $sitename = strtolower($_SERVER['SERVER_NAME']);
+        $server_name = ! empty( $_SERVER['SERVER_NAME'] ) ? $_SERVER['SERVER_NAME'] : ( ! empty( $_SERVER['HTTP_HOST'] ) ? $_SERVER['HTTP_HOST'] : wp_parse_url( home_url(), PHP_URL_HOST ) );
+        $sitename = strtolower( (string) $server_name );
         if (substr($sitename, 0, 4) == 'www.') {
             $sitename = substr($sitename, 4);
         }
@@ -241,7 +242,7 @@ class Simple_Job_Board_Notifications {
      * @return string   $message                Email Start Template
      */
     public static function email_start_template( $post_id, $notification_receiver ) {
-        $date_format = (  get_option( 'sjb_date_format' ) )? (get_option( 'sjb_date_format' )): 'd-m-y';
+        $date_format = get_option( 'sjb_date_format' ) ? (string) get_option( 'sjb_date_format' ) : 'd-m-y';
         $header_title = ( 'applicant' != $notification_receiver ) ? esc_html__('Job Application', 'simple-job-board') : esc_html__('Job Application Acknowledgement', 'simple-job-board');
         $message = '<div style="width:700px; margin:0 auto;  border: 1px solid #95B3D7;font-family:Arial; word-wrap: break-word;">'
                 . '<div style="border: 1px solid #95B3D7; background-color:#95B3D7; word-wrap: break-word;">'
@@ -296,8 +297,8 @@ class Simple_Job_Board_Notifications {
     public static function admin_email_template( $post_id, $notification_receiver ) {
 
         // Job URL         
-        $job_id = get_post_parent($post_id);
-        $job_url = get_permalink($job_id);
+        $job_id = wp_get_post_parent_id($post_id);
+        $job_url = $job_id ? get_permalink($job_id) : '';
 
         // Applied Job Title
         $job_title = get_the_title($post_id);
@@ -356,8 +357,8 @@ class Simple_Job_Board_Notifications {
         // Site URL 
         $site_url = get_option('home');
         // Job URL         
-        $job_id = get_post_parent($post_id);
-        $job_url = get_permalink($job_id);
+        $job_id = wp_get_post_parent_id($post_id);
+        $job_url = $job_id ? get_permalink($job_id) : '';
         // Applied Job Title
         $job_title = get_the_title($post_id);
 
@@ -419,8 +420,8 @@ class Simple_Job_Board_Notifications {
 
         // Job URL 
         $site_url = get_option('home');
-        $job_id = get_post_parent($post_id);
-        $job_url = get_permalink($job_id);
+        $job_id = wp_get_post_parent_id($post_id);
+        $job_url = $job_id ? get_permalink($job_id) : '';
 
         // Applied Job Title
         $job_title = get_the_title($post_id);

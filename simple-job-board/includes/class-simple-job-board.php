@@ -57,11 +57,12 @@ class Simple_Job_Board
     public function __construct()
     {
         $this->simple_job_board = 'simple-job-board';
-        $this->version = '2.14.6';
+        $this->version = '2.14.7';
         $this->load_dependencies();
         $this->set_locale();
         $this->define_admin_hooks();
-        $this->define_public_hooks();        
+        $this->define_public_hooks();
+        $this->define_theme_compat_hooks();
     }
     
     /**
@@ -164,6 +165,49 @@ class Simple_Job_Board
 
         $this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'enqueue_styles' );
         $this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'enqueue_scripts' );
+    }
+
+    /**
+     * Register hooks for loading theme-specific compatibility files.
+     *
+     * @since    2.14.7
+     * @access   private
+     */
+    private function define_theme_compat_hooks()
+    {
+        $this->loader->add_action( 'after_setup_theme', $this, 'maybe_load_theme_compat', 20 );
+    }
+
+    /**
+     * Conditionally load theme compatibility integrations once the active theme is loaded.
+     *
+     * @since    2.14.7
+     * @return   void
+     */
+    public function maybe_load_theme_compat()
+    {
+        if ( $this->is_divi_active() ) {
+            require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/compat/class-simple-job-board-divi-compat.php';
+        }
+    }
+
+    /**
+     * Check whether the Divi theme (or a Divi child theme) is currently active.
+     *
+     * @since    2.14.7
+     * @return   bool
+     */
+    private function is_divi_active()
+    {
+        if ( defined( 'ET_BUILDER_THEME' ) || function_exists( 'et_setup_theme' ) ) {
+            return true;
+        }
+
+        if ( function_exists( 'get_template' ) && 'divi' === strtolower( (string) get_template() ) ) {
+            return true;
+        }
+
+        return false;
     }
     
     /**
